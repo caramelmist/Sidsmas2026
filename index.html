@@ -94,8 +94,6 @@ button { cursor: pointer; }
 .check { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
 .check input { width: 20px; height: 20px; accent-color: var(--gold); margin: 0 0 3px; }
 .intro { max-width: 38em; margin-top: 10px; }
-.cur { display: flex; align-items: center; gap: 12px; margin-top: 20px; }
-.cur select { width: auto; }
 
 /* Guessing */
 .play { display: grid; grid-template-columns: minmax(240px, 5fr) 7fr; gap: 24px 64px; align-items: start; }
@@ -201,12 +199,13 @@ function closest(ids, guesses, price) {
 /* ---------- State ---------- */
 
 const KEY = "christmas-price-game";
+const CURRENCY = "R";   // South African rand
 const COLORS = ["#f26d6d", "#f6b93b", "#86cdf0", "#f7a8c4", "#a9d86e", "#c5aef5", "#ff9a56", "#f3ead2", "#5fd3bc", "#d7c04a", "#e59be8", "#9db4ff"];
 const PAPERS = [["#e8505b", "#fbf3e0"], ["#86cdf0", "#e8505b"], ["#f6b93b", "#b3263a"], ["#fbf3e0", "#e8505b"], ["#c5aef5", "#f6b93b"], ["#ff9a56", "#fbf3e0"], ["#f7a8c4", "#b3263a"], ["#5fd3bc", "#f6b93b"]];
 const MAX_PEOPLE = 12, MAX_GIFTS = 20;
 
 const blank = () => ({
-  v: 1, screen: "setup", currency: "$", nextId: 8,
+  v: 1, screen: "setup", nextId: 8,
   players: Array.from({ length: 7 }, (_, i) => ({ id: i + 1, name: "" })),
   gifts: Array.from({ length: 9 }, () => ({ price: "" })),
   started: false, rounds: [], draft: {}, seen: true, gift9: true
@@ -252,7 +251,7 @@ function h(tag, props, ...kids) {
   el.append(...kids.flat().filter(k => k != null && k !== false));
   return el;
 }
-const fmt = c => state.currency + (c / 100).toLocaleString("en-US",
+const fmt = c => CURRENCY + (c / 100).toLocaleString("en-US",
   { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 });
 const list = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
 const pIndex = id => state.players.findIndex(p => p.id === id);
@@ -433,7 +432,7 @@ function svg(markup) {
   return t.content.firstChild;
 }
 function moneyInput(props) {
-  return h("span", { class: "money", style: `--cur:${state.currency.length}` }, h("span", { "aria-hidden": "true" }, state.currency),
+  return h("span", { class: "money", style: `--cur:${CURRENCY.length}` }, h("span", { "aria-hidden": "true" }, CURRENCY),
     h("input", { type: "text", inputmode: "decimal", autocomplete: "off", ...props, class: "field " + (props.class || "") }));
 }
 function shelf(current) {
@@ -509,10 +508,7 @@ function setupScreen() {
             !locked && state.gifts.length > 1 && h("button", { class: "x", type: "button", "aria-label": `Remove gift ${i + 1}`, onclick: () => { state.gifts.splice(i, 1); save(); render(); } }, "×"));
         })),
         !locked && state.gifts.length < MAX_GIFTS && h("button", { class: "link", type: "button", onclick: () => { state.gifts.push({ price: "" }); save(); render(); } }, "Add a gift"),
-        h("p", { class: "soft" }, "Prices stay as dots unless you tick Show. Leave a price empty to type it in during the game."),
-        h("label", { class: "cur" }, "Currency",
-          h("select", { class: "field", onchange: e => { state.currency = e.target.value; save(); render(); } },
-            ["$", "£", "€", "₹", "R", "¥", "kr", "CHF"].map(c => h("option", { value: c, selected: c === state.currency }, c)))))),
+        h("p", { class: "soft" }, "Prices stay as dots unless you tick Show. Leave a price empty to type it in during the game."))),
     h("div", { class: "actions" }, startBtn, status,
       locked && h("button", { class: "link", type: "button", onclick: () => ask("Start again from gift 1?", "All guesses and winners are cleared. Names and prices stay.", "Start again", () => { state = { ...state, started: false, rounds: [], draft: {}, seen: true, back: null }; go("setup"); }) }, "Start again from gift 1"),
       h("button", { class: "link", type: "button", onclick: () => ask("Clear everything?", "Names, prices and results are all deleted from this browser.", "Clear everything", () => { state = blank(); peek = false; go("setup"); }) }, "Clear everything")));
