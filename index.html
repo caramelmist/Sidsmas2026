@@ -169,7 +169,7 @@ dialog .link { color: var(--ink); }
 .tv .reveal > .top, .tv .reveal > .garland { grid-column: 1 / -1; }
 .tv .reveal > .results { grid-column: 2; grid-row: 2 / 5; }
 .tv .price { font-size: min(136px, calc(1100px / var(--len))); }
-.tv .garland { margin: 16px 0 0; }
+.tv .garland { margin: 8px 0 0; }
 .tv .orn .tag { font-size: 1.05rem; }
 .tv .table th, .tv .table td { padding-top: 7px; padding-bottom: 5px; }
 .tv .table { font-size: 1.2rem; }
@@ -608,20 +608,18 @@ function guessScreen() {
 
 let frame = 0;
 const OVERSHOOT = .12;   // how far past the price the reveal can swing
-// Moves centres as little as possible so neighbours don't overlap, keeping order and staying inside W.
-function spread(xs, halves, W) {
-  let gap = 0;
-  const gaps = xs.map((_, i) => i ? gap += halves[i - 1] + halves[i] : 0);
+// Moves sorted points as little as possible so they are at least gap apart and stay edge away from both ends.
+function spread(xs, gap, edge, W) {
   const groups = [];
   xs.forEach((x, i) => {
-    groups.push({ sum: x - gaps[i], n: 1 });
+    groups.push({ sum: x - i * gap, n: 1 });
     while (groups.length > 1 && groups.at(-2).sum / groups.at(-2).n > groups.at(-1).sum / groups.at(-1).n) {
       const g = groups.pop();
       groups.at(-1).sum += g.sum; groups.at(-1).n += g.n;
     }
   });
-  const lo = halves[0], hi = W - halves.at(-1) - gap;
-  return groups.flatMap(g => Array(g.n).fill(Math.max(lo, Math.min(hi, g.sum / g.n)))).map((x, i) => x + gaps[i]);
+  const hi = W - edge - gap * (xs.length - 1);
+  return groups.flatMap(g => Array(g.n).fill(Math.max(edge, Math.min(hi, g.sum / g.n)))).map((x, i) => x + i * gap);
 }
 function revealScreen() {
   const i = state.rounds.length - 1, r = state.rounds[i], last = i + 1 >= state.gifts.length;
@@ -671,8 +669,8 @@ function revealScreen() {
   let light, at = () => ({ x: 0, y: 0 });
   function hang() {
     const W = garland.clientWidth; if (!W) return;
-    const small = innerWidth <= 760, pad = small ? 34 : 60, sag = small ? 18 : 34, step = small ? 92 : 108;
-    at = c => { const x = pad + (W - 2 * pad) * c / max, t = x / W; return { x, y: 6 + sag * 4 * t * (1 - t) }; };
+    const small = innerWidth <= 760, wire = x => 6 + sag * 4 * (x / W) * (1 - x / W), pad = small ? 34 : 60, sag = small ? 18 : 34, step = small ? 92 : 108;
+    at = c => { const x = pad + (W - 2 * pad) * c / max; return { x, y: wire(x) }; };
     garland.replaceChildren();
     const orns = [...state.players].sort((a, b) => r.guesses[a.id] - r.guesses[b.id]).map(p => {
       const el = h("div", { class: "orn" + (p.id === r.winner ? " win" : "") }, ball(p.id),
@@ -683,12 +681,15 @@ function revealScreen() {
     const strings = [];
     let H = 0;
     if (wide()) {
-      // One row: close guesses move apart sideways, and slanted strings show their true spots.
-      const spots = spread(orns.map(o => o.x), orns.map(o => o.half), W);
-      const top = sag + 34;
+      // Straight strings at two alternating heights, or three when guesses are bunched together.
+      // Baubles at the same height never touch; a bunched one hangs slightly to the side of its exact spot.
+      const xs = orns.map(o => o.x), edge = Math.max(...orns.map(o => o.half));
+      let heights = [0, 1], spots = spread(xs, edge, edge, W);
+      if (spots.some((x, n) => Math.abs(x - xs[n]) > 45)) { heights = [0, 2, 1]; spots = spread(xs, edge * 2 / 3, edge, W); }
       orns.forEach((o, n) => {
-        o.el.style.left = spots[n] + "px"; o.el.style.top = top + "px";
-        strings.push(`M${o.x} ${o.y}L${spots[n]} ${top + 6}`);
+        const x = spots[n], y = wire(x), top = y + 20 + heights[n % heights.length] * step;
+        o.el.style.left = x + "px"; o.el.style.top = top + "px";
+        strings.push(`M${x} ${y}V${top + 4}`);
         H = Math.max(H, top + o.el.offsetHeight);
       });
     } else {
@@ -782,10 +783,10 @@ function fit() {
   if (!on) return hang();
   app.style.width = "1280px";
   hang();
-  const best = Math.min(innerWidth / 1280, innerHeight / app.offsetHeight) * .998, zoom = Math.max(.6, best);
+  const best = Math.min(innerWidth / 1280, innerHeight / app.offsetHeight) * .998, zoom = Math.max(.5, best);
   app.style.width = Math.min(1600, innerWidth / zoom) + "px";
   app.style.zoom = dialog.style.zoom = zoom;
-  html.classList.toggle("fits", best >= .6);
+  html.classList.toggle("fits", best >= .5);
   hang();
 }
 let lastWidth = innerWidth;
