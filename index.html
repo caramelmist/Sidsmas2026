@@ -208,16 +208,27 @@ const MAX_PEOPLE = 12, MAX_GIFTS = 20;
 const blank = () => ({
   v: 1, screen: "setup", currency: "$", nextId: 8,
   players: Array.from({ length: 7 }, (_, i) => ({ id: i + 1, name: "" })),
-  gifts: Array.from({ length: 8 }, () => ({ price: "" })),
-  started: false, rounds: [], draft: {}, seen: true
+  gifts: Array.from({ length: 9 }, () => ({ price: "" })),
+  started: false, rounds: [], draft: {}, seen: true, gift9: true
 });
+// Gift 9 arrived late: add it once to a game saved with eight gifts, keeping everything else.
+function addGift9(s) {
+  if (s.gift9) return s;
+  s.gift9 = true;
+  if (s.gifts.length === 8) {
+    s.gifts.push({ price: "" });
+    if (s.screen === "final") s.screen = "guess";
+    if (s.back === "final") s.back = "guess";
+  }
+  return s;
+}
 let saved = true;
 let state = load();
 
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
-    if (s && s.v === 1) return s;
+    if (s && s.v === 1) return addGift9(s);
   } catch (e) {}
   return blank();
 }
@@ -339,6 +350,15 @@ const BADGES = {
 };
 const badge = (x, y, name, deg = 0) => turned(x, y, 1, deg, BADGES[name]);
 const lights = d => `<path d="${d}" fill="none" stroke="#2f8f2f" stroke-width="2.2" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#9fe0ea" stroke-width="1.2" stroke-linecap="round" stroke-dasharray=".1 3"/>`;
+// Silver snowflakes for gift 9, each about 20 across.
+const arms = (n, turn, art) => Array.from({ length: n }, (_, i) => `<g transform="rotate(${turn + i * 360 / n})">${art}</g>`).join("");
+const silver = art => `<g fill="none" stroke="#e6e3dc" stroke-width=".55" stroke-linecap="round" stroke-linejoin="round">${art}</g>`;
+const petalFlake = silver(arms(8, 0, '<path d="M0 0Q-1.3-2.5 0-4.6 1.3-2.5 0 0"/>') +
+  arms(4, 0, '<path d="M0-4.6V-7M0-7Q-1.5-8.4 0-10 1.5-8.4 0-7M0-6Q-2.2-6.6-2-8.6M0-6Q2.2-6.6 2-8.6M0-5L-1.6-6M0-5L1.6-6"/>') +
+  arms(4, 45, '<path d="M0-4.6V-7.8M0-5L-1.5-6.3M0-5L1.5-6.3M0-6.3L-1.2-7.5M0-6.3L1.2-7.5"/>'));
+const starFlake = silver(arms(8, 0, '<path d="M0-3L-.8-.8H.8z" fill="#e6e3dc"/>') +
+  arms(4, 0, '<path d="M0-3V-8M0-5.4Q-2.3-5.2-2-3.7M0-5.4Q2.3-5.2 2-3.7M0-6Q-1.3-7 0-8.3 1.3-7 0-6"/><path d="M0-9.6V-9.5M0-10.8V-10.7" stroke-width=".9"/>') +
+  arms(4, 45, '<path d="M0-3V-7.5M-1.2-4.6Q0-5.6 1.2-4.6M-.7-6.6L0-7.8 .7-6.6"/>'));
 const WRAPPED = {
   1: `<svg x="42" y="2" width="36" height="110" viewBox="0 0 36 110">${checks(36, 110, "#f5f0e8", "#8b8583")}
     <g ${lettering}><text x="3" y="11" font-size="14" font-style="italic" fill="#a9503d">d</text><text x="34" y="10" font-size="12" fill="#a9503d">N</text>
@@ -391,7 +411,11 @@ const WRAPPED = {
     ${badge(-2, 41, "santa")}${badge(34, 41, "snowman", -6)}${badge(70, 41, "penguin", 6)}${badge(106, 41, "snowman")}
     ${lights("M99 67Q104 78 108 66")}${badge(16, 67, "santa", -4)}${badge(52, 67, "greeting", 3)}${badge(88, 67, "reindeer", 5)}
     ${badge(-2, 93, "snowman")}${badge(34, 92, "penguin", -6)}${badge(70, 92, "snowman", 6)}${badge(106, 93, "santa")}
-    <path d="M0 0h2v102H0z" fill="#fff" opacity=".22"/><path d="M101 0h3v102h-3z" fill="#4a060c" opacity=".4"/></svg>`
+    <path d="M0 0h2v102H0z" fill="#fff" opacity=".22"/><path d="M101 0h3v102h-3z" fill="#4a060c" opacity=".4"/></svg>`,
+  9: `<svg x="25" y="2" width="70" height="110" viewBox="0 0 70 110"><path d="M0 0h70v110H0z" fill="#2a3a94"/>
+    ${[[1, 10, 1.4], [69, 11, 1], [26, 29, .95], [57, 31, .85], [51, 51, .8], [16, 70, .9], [43, 79, 1.05], [67, 90, .95], [28, 106, .9]].map(([x, y, k]) => at(x, y, k, petalFlake)).join("")}
+    ${[[43, 15, 1.05], [4, 44, .95], [70, 42, .9], [30, 53, 1.05], [62, 68, .85], [21, 90, .9], [49, 104, .85]].map(([x, y, k]) => at(x, y, k, starFlake)).join("")}
+    <path d="M0 0h2v110H0z" fill="#9fb0ff" opacity=".45"/><path d="M67 0h3v110h-3z" fill="#0a1138" opacity=".4"/></svg>`
 };
 function box(i) {
   if (WRAPPED[i + 1]) return svg(`<svg viewBox="0 0 120 112" aria-hidden="true">${WRAPPED[i + 1]}</svg>`);
@@ -557,7 +581,7 @@ function guessScreen() {
           inputs.push(field.querySelector("input"));
           return h("div", { class: "guess" }, ball(p.id),
             h("label", { for: "g" + p.id }, nameOf(p.id),
-              !can.includes(p.id) && h("small", {}, "Has a prize")),
+              !can.includes(p.id) && h("small", {}, counts[p.id] > 1 ? `Has ${counts[p.id]} prizes` : "Has a prize")),
             field);
         }),
         h("div", { class: "reveal-bar" }, btn), host)));
@@ -593,9 +617,10 @@ function revealScreen() {
     const off = Math.abs(r.guesses[r.winner] - r.price);
     const top = closest(state.players.map(p => p.id), r.guesses, r.price);
     const ahead = top.includes(r.winner) ? [] : top;
+    const held = ahead.length ? prizeCounts(state.players, state.rounds.slice(0, i))[ahead[0]] : 0;
     outcome.append(h("h1", {}, `${nameOf(r.winner)} wins gift ${i + 1}!`),
       h("p", { class: "why" }, ahead.length
-        ? `${list(ahead.map(nameOf))} guessed closest but already ${ahead.length > 1 ? "have prizes" : "has a prize"}. ${nameOf(r.winner)} was next in line, ${off ? fmt(off) + " off" : "spot on"}.`
+        ? `${list(ahead.map(nameOf))} guessed closest but already ${ahead.length > 1 ? "have" : "has"} ${held > 1 ? held + " prizes" : ahead.length > 1 ? "prizes" : "a prize"}. ${nameOf(r.winner)} was next in line, ${off ? fmt(off) + " off" : "spot on"}.`
         : off ? `Guessed ${fmt(r.guesses[r.winner])}, just ${fmt(off)} off.`.replace("just ", off * 10 <= r.price ? "just " : "")
         : "Guessed the exact price!"),
       h("div", { class: "actions" },
