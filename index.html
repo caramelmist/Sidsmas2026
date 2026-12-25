@@ -326,6 +326,19 @@ const TRUCKS = {
 const stopSign = (x, y) => at(x, y, 1, `<path d="M0 0v9" stroke="#8b8782"/><path d="M-1.7-4h3.4L4-1.7v3.4L1.7 4h-3.4L-4 1.7v-3.4z" fill="#cf3527"/><text y="1" font-family="Georgia, serif" font-size="2.8" font-weight="700" text-anchor="middle" fill="#fff">STOP</text>`);
 const warning = (x, y) => at(x, y, 1, '<path d="M0 3v7" stroke="#8b8782"/><path d="M0-4L4 3H-4z" fill="#fff" stroke="#cf3527" stroke-width="1.2" stroke-linejoin="round"/><path d="M0-1.5V1" stroke="#3b3432"/>');
 const honk = (x, y, deg, c, a, b) => turned(x, y, 1, deg, `<g font-family="Georgia, serif" font-size="5" font-weight="700" fill="${c}"><text>${a}</text><text y="5">${b}</text></g>`);
+// Round character badges for gift 8.
+const disc = (rim, fill) => `<circle r="13" fill="${rim}"/><circle r="11.3" fill="${fill}"/>`;
+const eyes = (x, y) => `<circle cx="${-x}" cy="${y}" r=".9" fill="#2b1a16"/><circle cx="${x}" cy="${y}" r=".9" fill="#2b1a16"/>`;
+const scarf = '<path d="M-7 5Q0 9 7 5L7.5 8Q0 12-7.5 8zM2 8l4 6-3.5 1.5-3-6z" fill="#2f8a3a"/><path d="M-4 6.5l-.5 3M0 7.4v3M4 6.5l.5 3M3 10.5l3-1M4 13l2.8-1" stroke="#e8763f" stroke-width="1.2"/>';
+const BADGES = {
+  santa: disc("#fff", "#2f8f2f") + '<path d="M-7-4Q-10 3-6 8-1 13 5 9 10 4 7-4z" fill="#fff"/><path d="M-6-5Q0-7 6-5L6-1Q0 2-6-1z" fill="#f3c39c"/><path d="M-7-5Q-4-15 5-15 1-12 7-5 0-8-7-5z" fill="#c4202c"/><path d="M-7.5-5Q0-8.5 7.5-5L7-3Q0-6-7-3z" fill="#fff"/><path d="M-5 1Q-2-2 0 0 2-2 5 1 2 3 0 1.5-2 3-5 1z" fill="#dfeaf2"/><circle cy="-.8" r="1.5" fill="#ee8a86"/><path d="M-1.2 4Q0 5 1.2 4" stroke="#2b1a16" stroke-width=".6" fill="none"/>' + eyes(2.6, -2.4),
+  penguin: disc("#2f8f2f", "#8f1d1d") + '<ellipse cy="9.5" rx="5" ry="1.8" fill="#f3a62c"/><path d="M-6 2L-9.5 7-6 7zM6 2L9.5 7 6 7z" fill="#1d1a1f"/><ellipse cy="0" rx="7.5" ry="9.5" fill="#1d1a1f"/><circle cx="-2.5" cy="-2.5" r="3.7" fill="#fff"/><circle cx="2.5" cy="-2.5" r="3.7" fill="#fff"/><ellipse cy="4" rx="5" ry="5" fill="#fff"/><path d="M-1.5-1.5h3L0 1z" fill="#f3a62c"/><path d="M-5.5 2Q0 4.5 5.5 2V4Q0 6.5-5.5 4zM1 4.5l3 4-2 .8-2.5-4z" fill="#c4202c"/><path d="M-3 3v2M0 3.5v2M3 3v2" stroke="#2f8f2f"/>' + eyes(2.4, -3),
+  snowman: disc("#2f8f2f", "#8f1d1d") + scarf + '<circle cy="-.5" r="7.5" fill="#fff"/><path d="M-7.5-3Q-7-12 1-12 7-11 7.5-3 0-6-7.5-3z" fill="#2f8a3a"/><path d="M-8-4Q0-8 8-4L7.8-1.8Q0-5.5-7.8-1.8z" fill="#c4502c"/><circle cx="-5" cy="-11" r="2" fill="#fff"/><path d="M0 0L6 1.5 0 2.5z" fill="#ee7a2a"/><path d="M-4 3Q0 6 4 3.5" stroke="#2b1a16" stroke-width=".7" fill="none"/><circle cx="-5" cy="2" r="1.1" fill="#f6b3ab"/>' + eyes(2.8, -.8),
+  reindeer: disc("#b3202a", "#fff") + '<path d="M-4-6L-6-13M-5-9.5L-9-12M4-6L6-13M5-9.5L9-12" stroke="#4a2c1c" stroke-width="1.5" stroke-linecap="round"/><path d="M-6-4L-10.5-6-8-1zM6-4L10.5-6 8-1z" fill="#8a5f2c"/><path d="M-6.5-3Q0-9 6.5-3 10 9 0 9.5-10 9-6.5-3z" fill="#9c6d33"/><ellipse cy="5" rx="6" ry="4" fill="#c79a5b"/><circle cy="2.5" r="2.3" fill="#e02b35"/><path d="M-2 6.5Q0 8 2 6.5" stroke="#2b1a16" stroke-width=".7" fill="none"/>' + eyes(2.8, -1.5),
+  greeting: disc("#b3202a", "#fff") + '<g font-size="4.8" font-weight="800" text-anchor="middle" fill="#2f7d1f"><text y="-3">MERRY</text><text y="2" font-size="4.3">CHRISTMAS</text><text y="7">TO ALL!</text></g>'
+};
+const badge = (x, y, name, deg = 0) => turned(x, y, 1, deg, BADGES[name]);
+const lights = d => `<path d="${d}" fill="none" stroke="#2f8f2f" stroke-width="2.2" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#9fe0ea" stroke-width="1.2" stroke-linecap="round" stroke-dasharray=".1 3"/>`;
 const WRAPPED = {
   1: `<svg x="42" y="2" width="36" height="110" viewBox="0 0 36 110">${checks(36, 110, "#f5f0e8", "#8b8583")}
     <g ${lettering}><text x="3" y="11" font-size="14" font-style="italic" fill="#a9503d">d</text><text x="34" y="10" font-size="12" fill="#a9503d">N</text>
@@ -371,7 +384,14 @@ const WRAPPED = {
     ${turned(9, 27, 2, -8, parcel("#2f4a3b", LIME, RED))}${turned(41, 23, 1.9, -20, ornament(RED))}${turned(74, 50, 1.3, -70, cane)}${turned(80, 6, 1.4, 70, cane)}${turned(52, 62, 1.7, 8, ornament(SKY))}
     ${at(64, 32, 1.7, heart(0, 0, 8))}${at(86, 27, 1.7, heart(0, 0, -8))}${at(63, 19, 1.6, star(0, 0, VIOLET))}${at(74, 24, 1.8, star(0, 0, SKY))}${at(27, 45, 1.8, star(0, 0, VIOLET))}${at(39, 50, 1.6, star(0, 0, LIME))}${at(25, 7, 1.6, star(0, 0, SKY))}${at(22, 55, 1.6, star(0, 0, GOLD))}
     ${dots([[71, 37], [57, 7]], GOLD, 1)}${dots([[33, 53], [21, 17]], ORANGE, 1)}${dots([[78, 34], [28, 35]], SKY, 1)}
-    <path d="M0 0h88v1.4H0z" fill="#8fa0ff" opacity=".45"/><path d="M85 0h3v58h-3z" fill="#080818" opacity=".4"/></svg>`
+    <path d="M0 0h88v1.4H0z" fill="#8fa0ff" opacity=".45"/><path d="M85 0h3v58h-3z" fill="#080818" opacity=".4"/></svg>`,
+  8: `<svg x="8" y="10" width="104" height="102" viewBox="0 0 104 102"><path d="M0 0h104v102H0z" fill="#cc1f2d"/>
+    ${dots([[33, 6], [36, 11], [31, 15], [70, 5], [69, 22], [73, 26], [5, 32], [16, 33], [12, 47], [17, 52], [51, 31], [53, 35], [50, 47], [87, 31], [90, 47], [85, 51], [34, 57], [33, 63], [36, 71], [69, 57], [71, 74], [67, 78], [101, 62], [15, 83], [18, 87], [51, 84], [53, 88], [50, 98], [87, 82], [90, 88], [2, 60], [101, 24]], "#fff", .9)}${dots([[30, 21], [68, 10], [14, 39], [54, 43], [88, 39], [32, 77], [70, 64], [16, 95], [86, 95], [48, 90]], "#fff", 1.4)}
+    ${lights("M27 14Q34 26 40 17")}${badge(16, 15, "reindeer", -6)}${badge(52, 15, "santa", 4)}${badge(88, 14, "greeting", -4)}
+    ${badge(-2, 41, "santa")}${badge(34, 41, "snowman", -6)}${badge(70, 41, "penguin", 6)}${badge(106, 41, "snowman")}
+    ${lights("M99 67Q104 78 108 66")}${badge(16, 67, "santa", -4)}${badge(52, 67, "greeting", 3)}${badge(88, 67, "reindeer", 5)}
+    ${badge(-2, 93, "snowman")}${badge(34, 92, "penguin", -6)}${badge(70, 92, "snowman", 6)}${badge(106, 93, "santa")}
+    <path d="M0 0h2v102H0z" fill="#fff" opacity=".22"/><path d="M101 0h3v102h-3z" fill="#4a060c" opacity=".4"/></svg>`
 };
 function box(i) {
   if (WRAPPED[i + 1]) return svg(`<svg viewBox="0 0 120 112" aria-hidden="true">${WRAPPED[i + 1]}</svg>`);
