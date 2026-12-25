@@ -155,6 +155,25 @@ dialog .link { color: var(--ink); }
   .orn .tag { font-size: .85rem; }
   .orn .tag span { max-width: 80px; }
 }
+/* Wide screens: fit() scales the page so each screen fills the window without scrolling. */
+.tv.fits { overflow: hidden; }
+.tv #app { max-width: none; padding: 20px 24px; }
+.tv h1 { font-size: 50px; }
+.tv .top { margin-bottom: 20px; }
+.tv .shelf { gap: 14px; }
+.tv .setup-grid { grid-template-columns: 1fr 1.9fr; gap: 24px 56px; margin: 18px 0 14px; }
+.tv .setup-grid .rows { gap: 8px; }
+.tv .gifts { grid-template-rows: repeat(var(--half), auto); grid-auto-flow: column; grid-auto-columns: 1fr; column-gap: 36px; }
+.tv .reveal { display: grid; grid-template-columns: 1.2fr 1fr; grid-template-rows: auto auto auto 1fr auto; column-gap: 56px; }
+.tv .reveal > * { grid-column: 1; }
+.tv .reveal > .top, .tv .reveal > .garland { grid-column: 1 / -1; }
+.tv .reveal > .results { grid-column: 2; grid-row: 2 / 5; }
+.tv .price { font-size: min(136px, calc(1100px / var(--len))); }
+.tv .garland { margin: 16px 0 0; }
+.tv .orn .tag { font-size: 1.05rem; }
+.tv .table th, .tv .table td { padding-top: 7px; padding-bottom: 5px; }
+.tv .table { font-size: 1.2rem; }
+.results.wait { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
@@ -500,7 +519,7 @@ function setupScreen() {
       h("section", {},
         h("div", { class: "setup-head" }, h("h2", {}, "What each gift cost"),
           h("label", { class: "check soft" }, h("input", { type: "checkbox", checked: peek, onchange: e => { peek = e.target.checked; root.className = peek ? "" : "secret"; } }), "Show")),
-        h("div", { class: "rows" }, state.gifts.map((g, i) => {
+        h("div", { class: "rows gifts", style: `--half:${Math.ceil(state.gifts.length / 2)}` }, state.gifts.map((g, i) => {
           const played = i < state.rounds.length;
           return h("div", { class: "row gift" }, box(i),
             h("span", { class: "gift-no" }, `Gift ${i + 1}`),
@@ -548,7 +567,7 @@ function guessScreen() {
   const priceBox = moneyInput({ class: "mask", value: gift.price, "aria-label": "Price of this gift", oninput: e => { gift.price = e.target.value; refresh(); } });
   const hostBody = h("div", { class: "host-body secret" }, priceBox,
     h("label", { class: "check" }, h("input", { type: "checkbox", onchange: e => hostBody.classList.toggle("secret", !e.target.checked) }), "Show"));
-  const host = h("details", { class: "host" }, h("summary", {}, "Check or change this gift's price"), hostBody);
+  const host = h("details", { class: "host", ontoggle: () => fit() }, h("summary", {}, "Check or change this gift's price"), hostBody);
 
   const everyone = can.length === state.players.length;
   const who = i === 0 ? "The closest guess wins this gift."
@@ -588,13 +607,29 @@ function guessScreen() {
 /* ---------- Reveal ---------- */
 
 let frame = 0;
+const OVERSHOOT = .12;   // how far past the price the reveal can swing
+// Moves centres as little as possible so neighbours don't overlap, keeping order and staying inside W.
+function spread(xs, halves, W) {
+  let gap = 0;
+  const gaps = xs.map((_, i) => i ? gap += halves[i - 1] + halves[i] : 0);
+  const groups = [];
+  xs.forEach((x, i) => {
+    groups.push({ sum: x - gaps[i], n: 1 });
+    while (groups.length > 1 && groups.at(-2).sum / groups.at(-2).n > groups.at(-1).sum / groups.at(-1).n) {
+      const g = groups.pop();
+      groups.at(-1).sum += g.sum; groups.at(-1).n += g.n;
+    }
+  });
+  const lo = halves[0], hi = W - halves.at(-1) - gap;
+  return groups.flatMap(g => Array(g.n).fill(Math.max(lo, Math.min(hi, g.sum / g.n)))).map((x, i) => x + gaps[i]);
+}
 function revealScreen() {
   const i = state.rounds.length - 1, r = state.rounds[i], last = i + 1 >= state.gifts.length;
-  const priceEl = h("p", { class: "price" }, fmt(state.seen ? r.price : 0));
+  const priceEl = h("p", { class: "price", style: `--len:${Math.max(fmt(r.price).length, fmt(Math.round(r.price * (1 + OVERSHOOT) / 100) * 100).length)}` }, fmt(state.seen ? r.price : 0));
   const outcome = h("div", { class: "outcome" + (state.seen ? "" : " wait"), "aria-live": "polite" });
   const garland = h("div", { class: "garland", "aria-hidden": "true" });
-  const table = h("div", { hidden: !state.seen });
-  const root = h("div", { class: state.seen ? "done" : "" }, shelf(i),
+  const table = h("div", { class: "results" + (state.seen ? "" : " wait") });
+  const root = h("div", { class: "reveal" + (state.seen ? " done" : "") }, shelf(i),
     h("h1", { tabindex: "-1" }, `Gift ${i + 1}`), priceEl, outcome, garland, table);
 
   const fix = h("button", { class: "link", type: "button", onclick: () => {
@@ -632,30 +667,43 @@ function revealScreen() {
       h("td", { class: "n" }, fmt(r.guesses[id])),
       h("td", { class: "n" }, r.guesses[id] === r.price ? "Exact" : fmt(Math.abs(r.guesses[id] - r.price))))))));
 
-  const max = Math.max(r.price, ...Object.values(r.guesses), 1);
+  const max = Math.max(r.price * (1 + OVERSHOOT), ...Object.values(r.guesses), 1);
   let light, at = () => ({ x: 0, y: 0 });
   function hang() {
     const W = garland.clientWidth; if (!W) return;
     const small = innerWidth <= 760, pad = small ? 34 : 60, sag = small ? 18 : 34, step = small ? 92 : 108;
     at = c => { const x = pad + (W - 2 * pad) * c / max, t = x / W; return { x, y: 6 + sag * 4 * t * (1 - t) }; };
     garland.replaceChildren();
-    const ends = [], strings = [];
-    let H = 0;
-    // Close guesses hang on longer strings so they never cover each other.
-    [...state.players].sort((a, b) => r.guesses[a.id] - r.guesses[b.id]).forEach(p => {
-      const { x, y } = at(r.guesses[p.id]);
+    const orns = [...state.players].sort((a, b) => r.guesses[a.id] - r.guesses[b.id]).map(p => {
       const el = h("div", { class: "orn" + (p.id === r.winner ? " win" : "") }, ball(p.id),
         h("div", { class: "tag" }, h("span", {}, nameOf(p.id)), h("b", {}, fmt(r.guesses[p.id]))));
       garland.append(el);
-      const half = Math.max(el.offsetWidth, 48) / 2 + 5;
-      let lv = 0;
-      while (ends[lv] > x - half) lv++;
-      ends[lv] = x + half;
-      const top = y + 20 + lv * step;
-      el.style.left = x + "px"; el.style.top = top + "px";
-      strings.push(`M${x} ${y}V${top + 4}`);
-      H = Math.max(H, top + el.offsetHeight);
+      return { el, ...at(r.guesses[p.id]), half: Math.max(el.offsetWidth, 58) / 2 + 5 };
     });
+    const strings = [];
+    let H = 0;
+    if (wide()) {
+      // One row: close guesses move apart sideways, and slanted strings show their true spots.
+      const spots = spread(orns.map(o => o.x), orns.map(o => o.half), W);
+      const top = sag + 34;
+      orns.forEach((o, n) => {
+        o.el.style.left = spots[n] + "px"; o.el.style.top = top + "px";
+        strings.push(`M${o.x} ${o.y}L${spots[n]} ${top + 6}`);
+        H = Math.max(H, top + o.el.offsetHeight);
+      });
+    } else {
+      // Phones scroll, so close guesses hang on longer strings instead.
+      const ends = [];
+      for (const { el, x, y, half } of orns) {
+        let lv = 0;
+        while (ends[lv] > x - half) lv++;
+        ends[lv] = x + half;
+        const top = y + 20 + lv * step;
+        el.style.left = x + "px"; el.style.top = top + "px";
+        strings.push(`M${x} ${y}V${top + 4}`);
+        H = Math.max(H, top + el.offsetHeight);
+      }
+    }
     garland.style.height = H + 6 + "px";
     const t = document.createElement("template");
     t.innerHTML = `<svg><path d="${strings.join("")}" stroke="#b9d0c3" stroke-width="2" fill="none"/><path d="M0 6Q${W / 2} ${6 + 2 * sag} ${W} 6" stroke="#fbf3e0" stroke-width="4" fill="none" stroke-linecap="round"/></svg>`;
@@ -673,18 +721,20 @@ function revealScreen() {
     const b = app.querySelector(".outcome .btn");
     if (b) b.focus({ preventScroll: true });
   }
+  root.hang = hang;
   root.mounted = () => {
-    hang();
-    onresize = hang;
-    if (document.fonts) document.fonts.ready.then(() => root.isConnected && hang());
     if (state.seen) return;
     if (calm()) return finish();
-    const T = 3600, t0 = performance.now() + 500;
+    // Climb and slow to a crawl a little past the price, hang there, then creep back and settle.
+    const RISE = 6000, HANG = 700, BACK = 3200, BEAT = 600;
+    const past = r.price * (1 + OVERSHOOT * (.45 + .55 * Math.random()));
+    const t0 = performance.now() + 500;
     const tick = now => {
-      const t = Math.min(1, Math.max(0, (now - t0) / T)), c = Math.round(r.price * (1 - Math.pow(1 - t, 3)));
-      priceEl.textContent = fmt(t === 1 ? c : r.price >= 1000 ? Math.round(c / 100) * 100 : c);
+      const ms = Math.max(0, now - t0), up = Math.min(1, ms / RISE), back = Math.min(1, Math.max(0, (ms - RISE - HANG) / BACK));
+      const c = back ? past - (past - r.price) * back * back * (3 - 2 * back) : past * (1 - Math.pow(1 - up, 3.2));
+      priceEl.textContent = fmt(back === 1 ? r.price : r.price >= 1000 ? Math.round(c / 100) * 100 : Math.round(c));
       moveLight(c);
-      if (t < 1) frame = requestAnimationFrame(tick); else finish();
+      if (ms < RISE + HANG + BACK + BEAT) frame = requestAnimationFrame(tick); else finish();
     };
     frame = requestAnimationFrame(tick);
   };
@@ -719,12 +769,41 @@ function finalScreen() {
       h("button", { class: "link", type: "button", onclick: () => go("reveal") }, "Back to the last result")));
 }
 
+/* ---------- Fitting the screen ---------- */
+
+const wide = () => innerWidth >= 900 && innerWidth > innerHeight;
+let screenNow = null;
+function fit() {
+  const html = document.documentElement, on = wide(), dialog = document.getElementById("ask");
+  const hang = () => screenNow && screenNow.hang && screenNow.hang();
+  html.classList.toggle("tv", on);
+  html.classList.remove("fits");
+  app.style.zoom = app.style.width = dialog.style.zoom = "";
+  if (!on) return hang();
+  app.style.width = "1280px";
+  hang();
+  const best = Math.min(innerWidth / 1280, innerHeight / app.offsetHeight) * .998, zoom = Math.max(.6, best);
+  app.style.width = Math.min(1600, innerWidth / zoom) + "px";
+  app.style.zoom = dialog.style.zoom = zoom;
+  html.classList.toggle("fits", best >= .6);
+  hang();
+}
+let lastWidth = innerWidth;
+addEventListener("resize", () => {
+  // A tablet's on-screen keyboard changes only the height: don't shrink the page while typing.
+  const typing = innerWidth === lastWidth && matchMedia("(pointer: coarse)").matches && /INPUT/.test(document.activeElement.tagName);
+  lastWidth = innerWidth;
+  if (!typing) fit();
+});
+if (document.fonts) document.fonts.ready.then(() => fit());
+
 function render() {
   cancelAnimationFrame(frame);
-  onresize = null;
   if (state.screen !== "setup") state.back = state.screen;
   const root = { setup: setupScreen, guess: guessScreen, reveal: revealScreen, final: finalScreen }[state.screen]();
   app.replaceChildren(root);
+  screenNow = root;
+  fit();
   if (root.mounted) root.mounted();
   const f = state.screen === "guess" && [...app.querySelectorAll(".guess input")].find(x => !x.value);
   if (f && matchMedia("(pointer: fine)").matches) f.focus({ preventScroll: true });
