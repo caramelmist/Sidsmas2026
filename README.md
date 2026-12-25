@@ -8,7 +8,7 @@ A Christmas price-guessing game for the family. Everything is in `index.html`: o
 - Winners keep guessing, but can't win again until everyone has a prize. If a past winner is closest, the gift goes to the next closest person who can win.
 - Ties are settled by tapping a name or letting the page draw one.
 
-Names, gifts and prices are typed into the page and saved only in that browser. Don't add them to this repository, or the surprises could be spotted.
+Names and prices are typed into the page and saved as you type, only in that browser. Don't add them to this repository, or the surprises could be spotted.
 
 ## Hosting
 
