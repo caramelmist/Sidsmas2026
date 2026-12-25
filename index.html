@@ -81,13 +81,14 @@ button { cursor: pointer; }
 }
 
 /* Setup */
-.setup-grid { display: grid; grid-template-columns: 1fr 1.5fr; gap: 40px 56px; margin: 32px 0; align-items: start; }
+.setup-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 40px 72px; margin: 32px 0; align-items: start; }
 .setup-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 40px; margin-bottom: 10px; }
 .rows { display: grid; gap: 10px; }
 .row { display: grid; align-items: center; gap: 10px; }
 .row.person { grid-template-columns: 40px 1fr 32px; }
 .row.gift { grid-template-columns: 40px 1fr 150px 32px; }
 .row.gift svg { width: 34px; }
+.gift-no { font-weight: 700; padding-top: 3px; }
 .x { border: 0; background: none; width: 32px; height: 44px; font-size: 1.4rem; color: var(--soft); border-radius: 8px; padding: 0; }
 .x:hover { color: var(--cream); }
 .check { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
@@ -207,9 +208,10 @@ const MAX_PEOPLE = 12, MAX_GIFTS = 20;
 const blank = () => ({
   v: 1, screen: "setup", currency: "$", nextId: 8,
   players: Array.from({ length: 7 }, (_, i) => ({ id: i + 1, name: "" })),
-  gifts: Array.from({ length: 8 }, () => ({ name: "", price: "" })),
-  started: false, rounds: [], draft: {}, seen: true, showName: false
+  gifts: Array.from({ length: 8 }, () => ({ price: "" })),
+  started: false, rounds: [], draft: {}, seen: true
 });
+let saved = true;
 let state = load();
 
 function load() {
@@ -219,7 +221,9 @@ function load() {
   } catch (e) {}
   return blank();
 }
-function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); saved = true; } catch (e) { saved = false; }
+}
 function go(screen) { state.screen = screen; save(); render(); scrollTo(0, 0); }
 
 /* ---------- Helpers ---------- */
@@ -242,14 +246,15 @@ const fmt = c => state.currency + (c / 100).toLocaleString("en-US",
 const list = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
 const pIndex = id => state.players.findIndex(p => p.id === id);
 const nameOf = id => state.players[pIndex(id)].name.trim() || "Player " + (pIndex(id) + 1);
-const giftName = i => state.gifts[i].name.trim();
-const giftLabel = i => giftName(i) || "Gift " + (i + 1);
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function ball(id) {
   const name = nameOf(id), first = [...name][0].toUpperCase();
-  const shared = state.players.some(p => p.id !== id && p.name.trim() && [...nameOf(p.id)][0].toUpperCase() === first);
-  const text = !state.players[pIndex(id)].name.trim() ? pIndex(id) + 1 : shared ? [...name].slice(0, 2).join("") : first;
+  const others = state.players.filter(p => p.id !== id && p.name.trim()).map(p => [...nameOf(p.id)])
+    .filter(o => o[0].toUpperCase() === first);
+  // Same first letter: add the first letter that tells them apart.
+  const apart = [...name].find((c, i) => i > 0 && others.every(o => o[i] !== c)) || "";
+  const text = !state.players[pIndex(id)].name.trim() ? pIndex(id) + 1 : others.length ? first + apart : first;
   return h("span", { class: "ball", "aria-hidden": "true", style: `--c:${COLORS[pIndex(id) % COLORS.length]}` }, String(text));
 }
 function box(i) {
@@ -293,10 +298,13 @@ let peek = false;
 function setupScreen() {
   const locked = state.started;
   const startBtn = h("button", { class: "btn", type: "button", onclick: start });
+  const status = h("p", { class: "soft", role: "status" });
   const people = () => state.players.filter(p => p.name.trim());
   function refresh() {
     save();
     const n = people().length;
+    status.textContent = !saved ? "This browser isn't letting the page save, so closing it will lose your setup. Try a normal window, not a private one."
+      : n || state.gifts.some(g => g.price) ? "Saved. You can close this page and come back later." : "";
     startBtn.textContent = locked ? "Back to the game"
       : n < 2 ? "Add at least 2 names to start"
       : `Start with ${n} people and ${state.gifts.length} gift${state.gifts.length > 1 ? "s" : ""}`;
@@ -317,7 +325,7 @@ function setupScreen() {
     h("h1", { tabindex: "-1" }, locked ? "Setup" : "Guess the price"),
     h("p", { class: "intro soft" }, locked
       ? "You can fix names and any price you haven't revealed yet."
-      : "Add everyone's name and what each gift cost. It's all saved in this browser only, so set it up on the device you'll play on."),
+      : "Add everyone's name and what each gift cost. Set it up as early as you like, in the same browser on the device you'll play on."),
     h("div", { class: "setup-grid" },
       h("section", {},
         h("div", { class: "setup-head" }, h("h2", {}, "Who's guessing")),
@@ -327,23 +335,23 @@ function setupScreen() {
           !locked && state.players.length > 2 && h("button", { class: "x", type: "button", "aria-label": `Remove person ${i + 1}`, onclick: () => { state.players.splice(i, 1); save(); render(); } }, "×")))),
         !locked && state.players.length < MAX_PEOPLE && h("button", { class: "link", type: "button", onclick: () => { state.players.push({ id: state.nextId++, name: "" }); save(); render(); app.querySelectorAll(".person .field")[state.players.length - 1].focus(); } }, "Add a person")),
       h("section", {},
-        h("div", { class: "setup-head" }, h("h2", {}, "The gifts, in playing order"),
+        h("div", { class: "setup-head" }, h("h2", {}, "What each gift cost"),
           h("label", { class: "check soft" }, h("input", { type: "checkbox", checked: peek, onchange: e => { peek = e.target.checked; root.className = peek ? "" : "secret"; } }), "Show")),
         h("div", { class: "rows" }, state.gifts.map((g, i) => {
           const played = i < state.rounds.length;
           return h("div", { class: "row gift" }, box(i),
-            h("input", { class: "field mask", value: g.name, maxlength: 60, placeholder: `Gift ${i + 1}`, autocomplete: "off", "aria-label": `Gift ${i + 1} name, optional`, oninput: e => { g.name = e.target.value; refresh(); } }),
+            h("span", { class: "gift-no" }, `Gift ${i + 1}`),
             moneyInput({ class: "mask" + (badPrice(g.price) ? " bad" : ""), value: g.price, disabled: played, placeholder: "Price", "aria-label": `Gift ${i + 1} price`, oninput: e => { g.price = e.target.value; e.target.classList.toggle("bad", badPrice(g.price)); refresh(); } }),
             !locked && state.gifts.length > 1 && h("button", { class: "x", type: "button", "aria-label": `Remove gift ${i + 1}`, onclick: () => { state.gifts.splice(i, 1); save(); render(); } }, "×"));
         })),
-        !locked && state.gifts.length < MAX_GIFTS && h("button", { class: "link", type: "button", onclick: () => { state.gifts.push({ name: "", price: "" }); save(); render(); } }, "Add a gift"),
-        h("p", { class: "soft" }, "Names and prices stay as dots unless you tick Show. Leave a price empty to type it in during the game."),
+        !locked && state.gifts.length < MAX_GIFTS && h("button", { class: "link", type: "button", onclick: () => { state.gifts.push({ price: "" }); save(); render(); } }, "Add a gift"),
+        h("p", { class: "soft" }, "Prices stay as dots unless you tick Show. Leave a price empty to type it in during the game."),
         h("label", { class: "cur" }, "Currency",
           h("select", { class: "field", onchange: e => { state.currency = e.target.value; save(); render(); } },
             ["$", "£", "€", "₹", "R", "¥", "kr", "CHF"].map(c => h("option", { value: c, selected: c === state.currency }, c)))))),
-    h("div", { class: "actions" }, startBtn,
-      locked && h("button", { class: "link", type: "button", onclick: () => ask("Start again from gift 1?", "All guesses and winners are cleared. Names, gifts and prices stay.", "Start again", () => { Object.assign(state, { started: false, rounds: [], draft: {}, seen: true, showName: false, back: null }); go("setup"); }) }, "Start again from gift 1"),
-      h("button", { class: "link", type: "button", onclick: () => ask("Clear everything?", "Names, gifts, prices and results are all deleted from this browser.", "Clear everything", () => { state = blank(); peek = false; go("setup"); }) }, "Clear everything")));
+    h("div", { class: "actions" }, startBtn, status,
+      locked && h("button", { class: "link", type: "button", onclick: () => ask("Start again from gift 1?", "All guesses and winners are cleared. Names and prices stay.", "Start again", () => { state = { ...state, started: false, rounds: [], draft: {}, seen: true, back: null }; go("setup"); }) }, "Start again from gift 1"),
+      h("button", { class: "link", type: "button", onclick: () => ask("Clear everything?", "Names, prices and results are all deleted from this browser.", "Clear everything", () => { state = blank(); peek = false; go("setup"); }) }, "Clear everything")));
   refresh();
   return root;
 }
@@ -373,7 +381,7 @@ function guessScreen() {
     const guesses = Object.fromEntries(state.players.map(p => [p.id, parseMoney(state.draft[p.id])]));
     const tied = closest(can, guesses, price());
     state.rounds.push({ guesses, price: price(), can, tied, winner: tied.length === 1 ? tied[0] : null });
-    state.draft = {}; state.seen = false; state.showName = false;
+    state.draft = {}; state.seen = false;
     go("reveal");
   }
 
@@ -391,11 +399,10 @@ function guessScreen() {
   const root = h("div", {}, shelf(i),
     h("form", { class: "play", onsubmit: reveal, autocomplete: "off" },
       h("div", { class: "stage" },
-        h("h1", { tabindex: "-1" }, state.showName && giftName(i) ? giftName(i) : `Gift ${i + 1}`),
+        h("h1", { tabindex: "-1" }, `Gift ${i + 1}`),
         h("p", { class: "soft" }, `Round ${i + 1} of ${state.gifts.length}`),
         box(i),
         h("p", { class: "who" }, who),
-        giftName(i) && !state.showName && h("button", { class: "link", type: "button", onclick: () => { state.showName = true; save(); render(); } }, "Show what it is"),
         i > 0 && h("div", {}, h("button", { class: "link", type: "button", onclick: () => { state.seen = true; go("reveal"); } }, `Back to gift ${i}'s result`))),
       h("div", {},
         state.players.map((p, n) => {
@@ -428,7 +435,7 @@ function revealScreen() {
   const garland = h("div", { class: "garland", "aria-hidden": "true" });
   const table = h("div", { hidden: !state.seen });
   const root = h("div", { class: state.seen ? "done" : "" }, shelf(i),
-    h("h1", { tabindex: "-1" }, state.seen ? giftLabel(i) : `Gift ${i + 1}`), priceEl, outcome, garland, table);
+    h("h1", { tabindex: "-1" }, `Gift ${i + 1}`), priceEl, outcome, garland, table);
 
   const fix = h("button", { class: "link", type: "button", onclick: () => {
     state.rounds.pop();
@@ -446,7 +453,7 @@ function revealScreen() {
     const off = Math.abs(r.guesses[r.winner] - r.price);
     const top = closest(state.players.map(p => p.id), r.guesses, r.price);
     const ahead = top.includes(r.winner) ? [] : top;
-    outcome.append(h("h1", {}, `${nameOf(r.winner)} wins ${giftName(i) ? "it" : "gift " + (i + 1)}!`),
+    outcome.append(h("h1", {}, `${nameOf(r.winner)} wins gift ${i + 1}!`),
       h("p", { class: "why" }, ahead.length
         ? `${list(ahead.map(nameOf))} guessed closest but already ${ahead.length > 1 ? "have prizes" : "has a prize"}. ${nameOf(r.winner)} was next in line, ${off ? fmt(off) + " off" : "spot on"}.`
         : off ? `Guessed ${fmt(r.guesses[r.winner])}, just ${fmt(off)} off.`.replace("just ", off * 10 <= r.price ? "just " : "")
@@ -545,7 +552,7 @@ function finalScreen() {
     h("p", { class: "why", style: "margin-bottom:24px" }, `Best eye for a price: ${list(sharp.map(nameOf))}, off by ${fmt(best)} in total over ${state.rounds.length} round${state.rounds.length > 1 ? "s" : ""}.`),
     h("table", { class: "table" },
       h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Gift"), h("th", { scope: "col" }, "Won by"), h("th", { scope: "col", class: "n" }, "Price"))),
-      h("tbody", {}, state.rounds.map((r, i) => h("tr", {}, h("td", {}, giftLabel(i)),
+      h("tbody", {}, state.rounds.map((r, i) => h("tr", {}, h("td", {}, `Gift ${i + 1}`),
         h("td", {}, h("span", { class: "person-cell" }, ball(r.winner), nameOf(r.winner))), h("td", { class: "n" }, fmt(r.price)))))),
     h("div", { class: "actions", style: "margin-top:20px" },
       h("button", { class: "link", type: "button", onclick: () => go("reveal") }, "Back to the last result")));
