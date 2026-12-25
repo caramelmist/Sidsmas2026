@@ -363,7 +363,15 @@ const WRAPPED = {
     ${at(20, 22, 1.05, TRUCKS.tipper("#2f8f3e", "#cf3527"))}${turned(78, 19, .95, -14, TRUCKS.fire)}${at(38, 42, .95, TRUCKS.dozer)}${at(16, 63, 1.05, TRUCKS.crane)}
     ${at(63, 62, 1.1, TRUCKS.tipper("#efb025", "#8fbdf0"))}${turned(17, 91, 1.1, -6, TRUCKS.fire)}${turned(58, 86, 1.05, 14, TRUCKS.tractor)}${at(42, 107, 1.25, TRUCKS.dozer)}${at(84, 105, 1, TRUCKS.tipper("#2f8f3e", "#cf3527"))}
     ${stopSign(43, 65)}${stopSign(84, 68)}${warning(6, 35)}${warning(73, 38)}${honk(66, 30, -8, "#cf3527", "VROOM!", "")}${honk(38, 8, -8, "#cf3527", "BEEP!", "BEEP!")}${honk(4, 72, 0, "#fff", "BEEP!", "")}${honk(72, 88, -4, "#fff", "BEEP!", "")}
-    <path d="M0 0h2v110H0z" fill="#fff" opacity=".4"/><path d="M87 0h3v110h-3z" fill="#1d4a25" opacity=".35"/></svg>`
+    <path d="M0 0h2v110H0z" fill="#fff" opacity=".4"/><path d="M87 0h3v110h-3z" fill="#1d4a25" opacity=".35"/></svg>`,
+  7: `<path d="M16 54L30 26H90L104 54z" fill="#3a3970"/>
+    <g transform="translate(0 26) scale(1 .62)">${turned(44, 13, 1.1, -8, parcel(PINK, RED, SKY))}${turned(42, 34, 1.5, -10, parcel(GOLD, SKY, RED))}${flake(62, 17, 1.9, SKY)}${turned(81, 16, 1.1, 14, ornament(VIOLET))}
+    ${heart(75, 32, 8)}${at(59, 37, 1.3, star(0, 0, RED))}${at(33, 9, 1, star(0, 0, GOLD))}${at(87, 34, 1.3, star(0, 0, GOLD))}${at(27, 38, 1.3, star(0, 0, SKY))}${at(55, 6, 1, star(0, 0, VIOLET))}${dots([[70, 6], [68, 39], [51, 24]], ORANGE, .8)}</g>
+    <svg x="16" y="54" width="88" height="58" viewBox="0 0 88 58"><path d="M0 0h88v58H0z" fill="#29284f"/>
+    ${turned(9, 27, 2, -8, parcel("#2f4a3b", LIME, RED))}${turned(41, 23, 1.9, -20, ornament(RED))}${turned(74, 50, 1.3, -70, cane)}${turned(80, 6, 1.4, 70, cane)}${turned(52, 62, 1.7, 8, ornament(SKY))}
+    ${at(64, 32, 1.7, heart(0, 0, 8))}${at(86, 27, 1.7, heart(0, 0, -8))}${at(63, 19, 1.6, star(0, 0, VIOLET))}${at(74, 24, 1.8, star(0, 0, SKY))}${at(27, 45, 1.8, star(0, 0, VIOLET))}${at(39, 50, 1.6, star(0, 0, LIME))}${at(25, 7, 1.6, star(0, 0, SKY))}${at(22, 55, 1.6, star(0, 0, GOLD))}
+    ${dots([[71, 37], [57, 7]], GOLD, 1)}${dots([[33, 53], [21, 17]], ORANGE, 1)}${dots([[78, 34], [28, 35]], SKY, 1)}
+    <path d="M0 0h88v1.4H0z" fill="#8fa0ff" opacity=".45"/><path d="M85 0h3v58h-3z" fill="#080818" opacity=".4"/></svg>`
 };
 function box(i) {
   if (WRAPPED[i + 1]) return svg(`<svg viewBox="0 0 120 112" aria-hidden="true">${WRAPPED[i + 1]}</svg>`);
